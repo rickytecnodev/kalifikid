@@ -7,7 +7,7 @@
         <span
           v-for="item in boleta.calificaciones"
           :key="item.materiaId"
-          class="badge text-bg-light text-muted"
+          class="badge text-bg-light text-muted d-none d-md-inline-flex"
         >{{ item.nivel }}</span>
         <i class="ms-auto fa-solid no-print"
           :class="estaAbierto(boleta.alumnoId) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
@@ -16,17 +16,28 @@
         <p v-if="boleta.calificaciones.length === 0" class="text-muted small mb-0">
           Este alumno no tiene calificaciones asignadas.
         </p>
-        <div v-else class="row g-2">
-          <div v-for="item in boleta.calificaciones" :key="item.materiaId" class="col-12 col-md-4">
-            <div class="desc-item h-100 d-flex flex-column">
+        <template v-else>
+          <div class="boleta-materias-mobile d-md-none">
+            <div v-for="item in boleta.calificaciones" :key="item.materiaId" class="boleta-materia">
               <div class="d-flex align-items-center gap-2 mb-2">
                 <NumeroCuadro :valor="item.nivel" />
                 <span class="fw-semibold">{{ item.materiaNombre }}</span>
               </div>
-              <span class="flex-grow-1">{{ item.textoElegido }}</span>
+              <p class="boleta-materia-texto">{{ item.textoElegido }}</p>
             </div>
           </div>
-        </div>
+          <div class="row g-2 d-none d-md-flex">
+            <div v-for="item in boleta.calificaciones" :key="item.materiaId" class="col-4">
+              <div class="desc-item h-100 d-flex flex-column">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                  <NumeroCuadro :valor="item.nivel" />
+                  <span class="fw-semibold">{{ item.materiaNombre }}</span>
+                </div>
+                <span class="flex-grow-1">{{ item.textoElegido }}</span>
+              </div>
+            </div>
+          </div>
+        </template>
       </div>
     </article>
   </div>
@@ -90,6 +101,28 @@ function toggleAlumno(alumnoId: string) {
   padding: 0.75rem 0.85rem;
 }
 
+.boleta-materias-mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.boleta-materia {
+  background: #fff;
+  border: 1px solid #e9ecef;
+  border-radius: 0.5rem;
+  padding: 0.75rem 0.85rem;
+}
+
+.boleta-materia-texto {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: #343a40;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
 @media print {
   .alumno-toggle {
     pointer-events: none;
@@ -97,6 +130,14 @@ function toggleAlumno(alumnoId: string) {
 
   .alumno-body {
     display: block !important;
+  }
+
+  .boleta-materias-mobile {
+    display: none !important;
+  }
+
+  .row.d-none {
+    display: flex !important;
   }
 }
 </style>
