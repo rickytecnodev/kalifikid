@@ -16,7 +16,8 @@
         <strong>Descripcion</strong>. Una fila por cada texto.
       </p>
 
-      <div v-if="materiasStore.materias.length === 0" class="text-center py-5">
+      <EstadoCarga v-if="isHydrating" />
+      <div v-else-if="materiasStore.materias.length === 0" class="text-center py-5">
         <i class="fa-solid fa-book-open fa-3x text-muted mb-3"></i>
         <p class="text-muted">No hay materias registradas.</p>
       </div>
@@ -61,12 +62,13 @@
                 </span>
                 <button type="button" class="btn btn-outline-primary btn-sm ms-auto"
                   @click="openNuevaDescripcion(materia.id, nivel)">
-                  <i class="fa-solid fa-plus me-1"></i>Agregar
+                  <i class="fa-solid fa-plus"></i>
+                  <span class="d-none d-md-inline ms-1">Agregar</span>
                 </button>
               </div>
               <div class="row g-2">
                 <div v-for="desc in materiasStore.descripcionesDeNivel(materia.id, nivel)" :key="desc.id"
-                  class="col-4">
+                  class="col-12 col-md-4">
                   <div class="desc-item h-100 d-flex flex-column">
                     <span class="flex-grow-1">{{ desc.texto }}</span>
                     <div class="mt-2">
@@ -100,13 +102,14 @@ import Swal from 'sweetalert2';
 import Navbar from '@/components/Navbar.vue';
 import MateriaFormModal from '@/components/materias/MateriaFormModal.vue';
 import DescripcionFormModal from '@/components/materias/DescripcionFormModal.vue';
-import { hydrateStores } from '@/composables/useHydrateStores';
-import { useAlumnosStore } from '@/stores/alumnosStore';
-import { useMateriasStore } from '@/stores/materiasStore';
-import type { DescripcionEvaluacion, DescripcionFormPayload, Materia, MateriaFormPayload, Nivel } from '@/types/materia';
 import NumeroCuadro from '@/components/NumeroCuadro.vue';
 import ImportCsvBar from '@/components/ImportCsvBar.vue';
+import EstadoCarga from '@/components/EstadoCarga.vue';
+import { hydrateStores, isHydrating } from '@/composables/useHydrateStores';
+import { useAlumnosStore } from '@/stores/alumnosStore';
+import { useMateriasStore } from '@/stores/materiasStore';
 import { useGeneradorStore } from '@/stores/generadorStore';
+import type { DescripcionEvaluacion, DescripcionFormPayload, Materia, MateriaFormPayload, Nivel } from '@/types/materia';
 import { descargarPlantillaMaterias, parseMateriasCsv } from '@/utils/csvMaterias';
 
 const materiasStore = useMateriasStore();
@@ -125,7 +128,7 @@ const materiaIdNuevaDesc = ref('');
 const nivelInicialDesc = ref<Nivel | null>(null);
 
 onMounted(() => {
-  hydrateStores();
+  void hydrateStores();
 });
 
 function onPlantilla() {
@@ -146,8 +149,8 @@ async function onImportCsv(file: File) {
       confirmButtonColor: '#0f766e'
     });
     if (!result.isConfirmed) return;
-    materiasStore.reemplazarCatalogo(materias, descripciones);
-    alumnosStore.conservarSoloMaterias(materias.map((m) => m.id));
+    await materiasStore.reemplazarCatalogo(materias, descripciones);
+    await alumnosStore.hydrate();
     generadorStore.limpiar();
     materiaAbierta.value = null;
     await Swal.fire({
@@ -178,15 +181,20 @@ function openEditarMateria(materia: Materia) {
   showMateriaModal.value = true;
 }
 
-function onSubmitMateria(payload: MateriaFormPayload) {
-  if (esEdicionMateria.value && materiaSeleccionada.value) {
-    materiasStore.actualizarMateria(materiaSeleccionada.value.id, payload);
-  } else {
-    const materia = materiasStore.crearMateria(payload);
-    const defecto = materiasStore.valorPorDefecto(materia.id);
-    if (defecto != null) alumnosStore.asegurarCalificacion(materia.id, defecto);
+async function onSubmitMateria(payload: MateriaFormPayload) {
+  try {
+    if (esEdicionMateria.value && materiaSeleccionada.value) {
+      await materiasStore.actualizarMateria(materiaSeleccionada.value.id, payload);
+    } else {
+      const materia = await materiasStore.crearMateria(payload);
+      const defecto = materiasStore.valorPorDefecto(materia.id);
+      if (defecto != null) await alumnosStore.asegurarCalificacion(materia.id, defecto);
+    }
+    showMateriaModal.value = false;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'No se pudo guardar la materia.';
+    await Swal.fire({ icon: 'error', title: 'Error', text: message });
   }
-  showMateriaModal.value = false;
 }
 
 async function confirmDeleteMateria(materia: Materia) {
@@ -200,9 +208,14 @@ async function confirmDeleteMateria(materia: Materia) {
     confirmButtonColor: '#dc3545'
   });
   if (!result.isConfirmed) return;
-  materiasStore.eliminarMateria(materia.id);
-  alumnosStore.quitarMateria(materia.id);
-  if (materiaAbierta.value === materia.id) materiaAbierta.value = null;
+  try {
+    await materiasStore.eliminarMateria(materia.id);
+    await alumnosStore.quitarMateria(materia.id);
+    if (materiaAbierta.value === materia.id) materiaAbierta.value = null;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'No se pudo eliminar la materia.';
+    await Swal.fire({ icon: 'error', title: 'Error', text: message });
+  }
 }
 
 function openNuevaDescripcion(materiaId: string, nivel?: Nivel) {
@@ -220,13 +233,18 @@ function openEditarDescripcion(desc: DescripcionEvaluacion) {
   showDescModal.value = true;
 }
 
-function onSubmitDescripcion(payload: DescripcionFormPayload) {
-  if (esEdicionDesc.value && descSeleccionada.value) {
-    materiasStore.actualizarDescripcion(descSeleccionada.value.id, payload);
-  } else {
-    materiasStore.crearDescripcion(payload);
+async function onSubmitDescripcion(payload: DescripcionFormPayload) {
+  try {
+    if (esEdicionDesc.value && descSeleccionada.value) {
+      await materiasStore.actualizarDescripcion(descSeleccionada.value.id, payload);
+    } else {
+      await materiasStore.crearDescripcion(payload);
+    }
+    showDescModal.value = false;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'No se pudo guardar la descripción.';
+    await Swal.fire({ icon: 'error', title: 'Error', text: message });
   }
-  showDescModal.value = false;
 }
 
 async function confirmDeleteDescripcion(desc: DescripcionEvaluacion) {
@@ -239,7 +257,12 @@ async function confirmDeleteDescripcion(desc: DescripcionEvaluacion) {
     confirmButtonColor: '#dc3545'
   });
   if (!result.isConfirmed) return;
-  materiasStore.eliminarDescripcion(desc.id);
+  try {
+    await materiasStore.eliminarDescripcion(desc.id);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'No se pudo eliminar la descripción.';
+    await Swal.fire({ icon: 'error', title: 'Error', text: message });
+  }
 }
 </script>
 

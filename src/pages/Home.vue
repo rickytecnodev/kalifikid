@@ -22,8 +22,11 @@
                 </div>
                 <h2 class="h5 fw-bold text-primary">Materias</h2>
                 <p class="text-muted mb-0 small">
-                  {{ materiasStore.materias.length }} materias y
-                  {{ materiasStore.descripciones.length }} descripciones.
+                  <span v-if="isHydrating">Cargando...</span>
+                  <span v-else>
+                    {{ materiasStore.materias.length }} materias y
+                    {{ materiasStore.descripciones.length }} descripciones.
+                  </span>
                 </p>
               </div>
             </div>
@@ -38,7 +41,10 @@
                 </div>
                 <h2 class="h5 fw-bold text-primary">Alumnos</h2>
                 <p class="text-muted mb-0 small">
-                  {{ alumnosStore.alumnos.length }} alumnos con nivel asignado por materia.
+                  <span v-if="isHydrating">Cargando...</span>
+                  <span v-else>
+                    {{ alumnosStore.alumnos.length }} alumnos con nivel asignado por materia.
+                  </span>
                 </p>
               </div>
             </div>
@@ -60,22 +66,15 @@
           </router-link>
         </div>
       </div>
-
-      <div class="mt-4 no-print">
-        <button type="button" class="btn btn-outline-secondary btn-sm" @click="onRestore">
-          <i class="fa-solid fa-rotate-left me-1"></i>Restaurar datos de ejemplo
-        </button>
-      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted } from 'vue';
-import Swal from 'sweetalert2';
 import Navbar from '@/components/Navbar.vue';
 import { APP } from '@/data/app';
-import { hydrateStores, restoreAllSeeds } from '@/composables/useHydrateStores';
+import { hydrateStores, isHydrating } from '@/composables/useHydrateStores';
 import { useAlumnosStore } from '@/stores/alumnosStore';
 import { useMateriasStore } from '@/stores/materiasStore';
 
@@ -83,28 +82,8 @@ const materiasStore = useMateriasStore();
 const alumnosStore = useAlumnosStore();
 
 onMounted(() => {
-  hydrateStores();
+  void hydrateStores();
 });
-
-async function onRestore() {
-  const result = await Swal.fire({
-    title: '¿Restaurar datos de ejemplo?',
-    text: 'Se reemplazarán materias, alumnos y boletas generadas.',
-    icon: 'warning',
-    showCancelButton: true,
-    confirmButtonText: 'Sí, restaurar',
-    cancelButtonText: 'Cancelar',
-    confirmButtonColor: '#0f766e'
-  });
-  if (!result.isConfirmed) return;
-  restoreAllSeeds();
-  await Swal.fire({
-    icon: 'success',
-    title: 'Datos restaurados',
-    timer: 1400,
-    showConfirmButton: false
-  });
-}
 </script>
 
 <style scoped>

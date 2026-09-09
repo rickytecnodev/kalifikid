@@ -1,5 +1,5 @@
 <template>
-  <div class="d-flex align-items-center gap-2">
+  <div class="d-none d-md-flex align-items-center gap-2">
     <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" @click="$emit('plantilla')">
       <i class="fa-solid fa-file-arrow-down me-1"></i>Plantilla
     </button>

@@ -1,17 +1,33 @@
 import { defineStore } from 'pinia';
-import { MATERIAS_SEED } from '@/data/materias';
-import { EVALUACIONES_SEED } from '@/data/evaluaciones';
 import type { DescripcionEvaluacion, DescripcionFormPayload, Materia, MateriaFormPayload, Nivel } from '@/types/materia';
-import { generateId, slugify } from '@/utils/ids';
 import { etiquetaDeNivel } from '@/utils/etiquetasNivel';
-import { loadJson, saveJson } from '@/utils/storage';
+import { supabase } from '@/utils/supabase';
+import { requireUsuarioId } from '@/stores/authStore';
 
-function cloneMaterias(): Materia[] {
-  return MATERIAS_SEED.map((m) => ({ ...m }));
+type MateriaRow = { id: number; nombre: string };
+type DescripcionRow = {
+  id: number;
+  materia_id: number;
+  numero: number;
+  texto: string;
+};
+
+function mapMateria(row: MateriaRow): Materia {
+  return { id: String(row.id), nombre: row.nombre };
 }
 
-function cloneDescripciones(): DescripcionEvaluacion[] {
-  return EVALUACIONES_SEED.map((d) => ({ ...d }));
+function mapDescripcion(row: DescripcionRow): DescripcionEvaluacion {
+  return {
+    id: String(row.id),
+    materiaId: String(row.materia_id),
+    nivel: row.numero,
+    etiquetaNivel: etiquetaDeNivel(row.numero),
+    texto: row.texto
+  };
+}
+
+function throwIfError(error: { message: string } | null): void {
+  if (error) throw new Error(error.message);
 }
 
 export const useMateriasStore = defineStore('materias', {
@@ -48,72 +64,140 @@ export const useMateriasStore = defineStore('materias', {
     }
   },
   actions: {
-    hydrate() {
-      const savedMaterias = loadJson<Materia[]>('materias');
-      const savedDescripciones = loadJson<DescripcionEvaluacion[]>('descripciones');
-      this.materias = savedMaterias !== null ? savedMaterias : cloneMaterias();
-      this.descripciones = savedDescripciones !== null ? savedDescripciones : cloneDescripciones();
+    vaciar() {
+      this.materias = [];
+      this.descripciones = [];
     },
-    persist() {
-      saveJson('materias', this.materias);
-      saveJson('descripciones', this.descripciones);
+    async hydrate() {
+      const usuarioId = requireUsuarioId();
+      const [{ data: materias, error: errMaterias }, { data: descripciones, error: errDesc }] = await Promise.all([
+        supabase
+          .from('califikid_materias')
+          .select('id, nombre')
+          .eq('usuario_id', usuarioId)
+          .order('id'),
+        supabase
+          .from('califikid_descripciones')
+          .select('id, materia_id, numero, texto')
+          .eq('usuario_id', usuarioId)
+          .order('id')
+      ]);
+      throwIfError(errMaterias);
+      throwIfError(errDesc);
+      this.materias = (materias as MateriaRow[] | null)?.map(mapMateria) ?? [];
+      this.descripciones = (descripciones as DescripcionRow[] | null)?.map(mapDescripcion) ?? [];
     },
-    restoreSeed() {
-      this.materias = cloneMaterias();
-      this.descripciones = cloneDescripciones();
-      this.persist();
-    },
-    reemplazarCatalogo(materias: Materia[], descripciones: DescripcionEvaluacion[]) {
-      this.materias = materias;
-      this.descripciones = descripciones;
-      this.persist();
-    },
-    crearMateria(payload: MateriaFormPayload): Materia {
-      const nombre = payload.nombre.trim();
-      let id = slugify(nombre);
-      if (this.materias.some((m) => m.id === id)) {
-        id = generateId(id);
-      }
-      const materia: Materia = { id, nombre };
+    async crearMateria(payload: MateriaFormPayload): Promise<Materia> {
+      const usuarioId = requireUsuarioId();
+      const { data, error } = await supabase
+        .from('califikid_materias')
+        .insert({ usuario_id: usuarioId, nombre: payload.nombre.trim() })
+        .select('id, nombre')
+        .single();
+      throwIfError(error);
+      const materia = mapMateria(data as MateriaRow);
       this.materias.push(materia);
-      this.persist();
       return materia;
     },
-    actualizarMateria(id: string, payload: MateriaFormPayload) {
+    async actualizarMateria(id: string, payload: MateriaFormPayload) {
+      const usuarioId = requireUsuarioId();
+      const nombre = payload.nombre.trim();
+      const { error } = await supabase
+        .from('califikid_materias')
+        .update({ nombre, updated_at: new Date().toISOString() })
+        .eq('id', Number(id))
+        .eq('usuario_id', usuarioId);
+      throwIfError(error);
       const materia = this.materias.find((m) => m.id === id);
-      if (!materia) return;
-      materia.nombre = payload.nombre.trim();
-      this.persist();
+      if (materia) materia.nombre = nombre;
     },
-    eliminarMateria(id: string) {
+    async eliminarMateria(id: string) {
+      const usuarioId = requireUsuarioId();
+      const { error } = await supabase
+        .from('califikid_materias')
+        .delete()
+        .eq('id', Number(id))
+        .eq('usuario_id', usuarioId);
+      throwIfError(error);
       this.materias = this.materias.filter((m) => m.id !== id);
       this.descripciones = this.descripciones.filter((d) => d.materiaId !== id);
-      this.persist();
     },
-    crearDescripcion(payload: DescripcionFormPayload): DescripcionEvaluacion {
-      const item: DescripcionEvaluacion = {
-        id: generateId('desc'),
-        materiaId: payload.materiaId,
-        nivel: payload.nivel,
-        etiquetaNivel: payload.etiquetaNivel || etiquetaDeNivel(payload.nivel),
-        texto: payload.texto.trim()
-      };
+    async crearDescripcion(payload: DescripcionFormPayload): Promise<DescripcionEvaluacion> {
+      const usuarioId = requireUsuarioId();
+      const { data, error } = await supabase
+        .from('califikid_descripciones')
+        .insert({
+          usuario_id: usuarioId,
+          materia_id: Number(payload.materiaId),
+          numero: payload.nivel,
+          texto: payload.texto.trim()
+        })
+        .select('id, materia_id, numero, texto')
+        .single();
+      throwIfError(error);
+      const item = mapDescripcion(data as DescripcionRow);
       this.descripciones.push(item);
-      this.persist();
       return item;
     },
-    actualizarDescripcion(id: string, payload: DescripcionFormPayload) {
+    async actualizarDescripcion(id: string, payload: DescripcionFormPayload) {
+      const usuarioId = requireUsuarioId();
+      const { error } = await supabase
+        .from('califikid_descripciones')
+        .update({
+          materia_id: Number(payload.materiaId),
+          numero: payload.nivel,
+          texto: payload.texto.trim(),
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', Number(id))
+        .eq('usuario_id', usuarioId);
+      throwIfError(error);
       const item = this.descripciones.find((d) => d.id === id);
       if (!item) return;
       item.materiaId = payload.materiaId;
       item.nivel = payload.nivel;
       item.etiquetaNivel = payload.etiquetaNivel || etiquetaDeNivel(payload.nivel);
       item.texto = payload.texto.trim();
-      this.persist();
     },
-    eliminarDescripcion(id: string) {
+    async eliminarDescripcion(id: string) {
+      const usuarioId = requireUsuarioId();
+      const { error } = await supabase
+        .from('califikid_descripciones')
+        .delete()
+        .eq('id', Number(id))
+        .eq('usuario_id', usuarioId);
+      throwIfError(error);
       this.descripciones = this.descripciones.filter((d) => d.id !== id);
-      this.persist();
+    },
+    async reemplazarCatalogo(materias: Materia[], descripciones: DescripcionEvaluacion[]) {
+      const usuarioId = requireUsuarioId();
+      const { error: errDesc } = await supabase
+        .from('califikid_descripciones')
+        .delete()
+        .eq('usuario_id', usuarioId);
+      throwIfError(errDesc);
+      const { error: errMat } = await supabase
+        .from('califikid_materias')
+        .delete()
+        .eq('usuario_id', usuarioId);
+      throwIfError(errMat);
+      this.materias = [];
+      this.descripciones = [];
+      const idMap = new Map<string, string>();
+      for (const materia of materias) {
+        const creada = await this.crearMateria({ nombre: materia.nombre });
+        idMap.set(materia.id, creada.id);
+      }
+      for (const desc of descripciones) {
+        const materiaId = idMap.get(desc.materiaId);
+        if (!materiaId) continue;
+        await this.crearDescripcion({
+          materiaId,
+          nivel: desc.nivel,
+          etiquetaNivel: desc.etiquetaNivel,
+          texto: desc.texto
+        });
+      }
     }
   }
 });

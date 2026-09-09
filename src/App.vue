@@ -3,13 +3,28 @@
     <main>
       <RouterView />
     </main>
-    <MobileBottomNav />
+    <MobileBottomNav v-if="mostrarNav" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { RouterView } from 'vue-router';
+import { computed, watch } from 'vue';
+import { RouterView, useRoute } from 'vue-router';
 import MobileBottomNav from '@/components/MobileBottomNav.vue';
+import { useAuthStore } from '@/stores/authStore';
+import { hydrateStores } from '@/composables/useHydrateStores';
+
+const route = useRoute();
+const authStore = useAuthStore();
+const mostrarNav = computed(() => route.path !== '/login' && !!authStore.user);
+
+watch(
+  () => authStore.user,
+  (user) => {
+    if (user) void hydrateStores();
+  },
+  { immediate: true }
+);
 </script>
 
 <style>

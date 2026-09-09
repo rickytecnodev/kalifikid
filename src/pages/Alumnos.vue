@@ -7,19 +7,22 @@
         <div class="d-flex flex-wrap justify-content-end align-items-center gap-2">
           <ImportCsvBar @plantilla="onPlantilla" @importar="onImportCsv" />
           <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" @click="confirmLimpiar">
-            <i class="fa-solid fa-eraser me-1"></i>Limpiar calificaciones
+            <i class="fa-solid fa-eraser"></i>
+            <span class="d-none d-md-inline ms-1">Limpiar calificaciones</span>
           </button>
           <button type="button" class="btn btn-primary btn-sm text-nowrap" @click="openCreate">
-            <i class="fa-solid fa-plus me-1"></i>Nuevo alumno
+            <i class="fa-solid fa-plus"></i>
+            <span class="d-none d-md-inline ms-1">Nuevo alumno</span>
           </button>
         </div>
       </div>
-      <p class="text-muted small mb-3">
+      <p class="text-muted small mb-3 d-none d-md-block">
         Descarga la plantilla: columnas <strong>No.</strong>, <strong>Alumno</strong>
         y una columna por cada materia. Las calificaciones son opcionales.
       </p>
 
-      <div v-if="alumnosStore.ordenados.length === 0" class="text-center py-5">
+      <EstadoCarga v-if="isHydrating" />
+      <div v-else-if="alumnosStore.ordenados.length === 0" class="text-center py-5">
         <i class="fa-solid fa-children fa-3x text-muted mb-3"></i>
         <p class="text-muted">No hay alumnos registrados.</p>
       </div>
@@ -52,7 +55,8 @@ import AlumnosTableDesktop from '@/components/alumnos/AlumnosTableDesktop.vue';
 import AlumnosTableMobile from '@/components/alumnos/AlumnosTableMobile.vue';
 import AlumnoFormModal from '@/components/alumnos/AlumnoFormModal.vue';
 import ImportCsvBar from '@/components/ImportCsvBar.vue';
-import { hydrateStores } from '@/composables/useHydrateStores';
+import EstadoCarga from '@/components/EstadoCarga.vue';
+import { hydrateStores, isHydrating } from '@/composables/useHydrateStores';
 import { useAlumnosStore } from '@/stores/alumnosStore';
 import { useGeneradorStore } from '@/stores/generadorStore';
 import { useMateriasStore } from '@/stores/materiasStore';
@@ -73,7 +77,7 @@ const siguienteNumero = computed(() => {
 });
 
 onMounted(() => {
-  hydrateStores();
+  void hydrateStores();
 });
 
 function onPlantilla() {
@@ -102,7 +106,7 @@ async function onImportCsv(file: File) {
       confirmButtonColor: '#0f766e'
     });
     if (!result.isConfirmed) return;
-    alumnosStore.reemplazarAlumnos(alumnos);
+    await alumnosStore.reemplazarAlumnos(alumnos);
     generadorStore.limpiar();
     await Swal.fire({
       icon: 'success',
@@ -122,8 +126,14 @@ function openCreate() {
   showModal.value = true;
 }
 
-function onCambiarNivel(alumno: Alumno, materiaId: string, nivel: Nivel | null) {
-  alumnosStore.actualizarCalificacion(alumno.id, materiaId, nivel);
+async function onCambiarNivel(alumno: Alumno, materiaId: string, nivel: Nivel | null) {
+  try {
+    await alumnosStore.actualizarCalificacion(alumno.id, materiaId, nivel);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'No se pudo guardar la calificación.';
+    await Swal.fire({ icon: 'error', title: 'Error al guardar', text: message });
+    await alumnosStore.hydrate();
+  }
 }
 
 async function confirmLimpiar() {
@@ -137,24 +147,29 @@ async function confirmLimpiar() {
     confirmButtonColor: '#0f766e'
   });
   if (!result.isConfirmed) return;
-  alumnosStore.limpiarCalificaciones();
+  await alumnosStore.limpiarCalificaciones();
 }
 
 function onCambiarNombre(alumno: Alumno, nombre: string) {
-  alumnosStore.actualizarNombre(alumno.id, nombre);
+  void alumnosStore.actualizarNombre(alumno.id, nombre);
 }
 
 function onMover(alumno: Alumno, direccion: -1 | 1) {
-  alumnosStore.moverAlumno(alumno.id, direccion);
+  void alumnosStore.moverAlumno(alumno.id, direccion);
 }
 
-function onSubmit(payload: AlumnoFormPayload) {
-  if (esEdicion.value && alumnoSeleccionado.value) {
-    alumnosStore.actualizarAlumno(alumnoSeleccionado.value.id, payload);
-  } else {
-    alumnosStore.crearAlumno(payload);
+async function onSubmit(payload: AlumnoFormPayload) {
+  try {
+    if (esEdicion.value && alumnoSeleccionado.value) {
+      await alumnosStore.actualizarAlumno(alumnoSeleccionado.value.id, payload);
+    } else {
+      await alumnosStore.crearAlumno(payload);
+    }
+    showModal.value = false;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'No se pudo guardar el alumno.';
+    await Swal.fire({ icon: 'error', title: 'Error', text: message });
   }
-  showModal.value = false;
 }
 
 async function confirmDelete(alumno: Alumno) {
@@ -168,6 +183,6 @@ async function confirmDelete(alumno: Alumno) {
     confirmButtonColor: '#dc3545'
   });
   if (!result.isConfirmed) return;
-  alumnosStore.eliminarAlumno(alumno.id);
+  await alumnosStore.eliminarAlumno(alumno.id);
 }
 </script>

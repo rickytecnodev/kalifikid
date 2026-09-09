@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import App from "@/App.vue";
 import router from "@/router";
 import { createPinia } from "pinia";
+import { useAuthStore } from "@/stores/authStore";
 import PrimeVue from "primevue/config";
 import Aura from "@primevue/themes/aura";
 
@@ -20,6 +21,7 @@ const app = createApp(App);
 const pinia = createPinia();
 
 app.use(pinia);
+useAuthStore().initFromStorage();
 app.use(router);
 app.use(PrimeVue, {
   theme: {

@@ -6,8 +6,11 @@
         <div>
           <h1 class="h4 fw-bold text-primary mb-1">Generador</h1>
           <p class="text-muted small mb-0">
-            {{ alumnosStore.alumnos.length }} alumnos · {{ materiasStore.materias.length }} materias
-            <span v-if="generadorStore.tieneResultados"> · {{ generadorStore.totalTextos }} textos</span>
+            <span v-if="isHydrating">Cargando...</span>
+            <span v-else>
+              {{ alumnosStore.alumnos.length }} alumnos · {{ materiasStore.materias.length }} materias
+              <span v-if="generadorStore.tieneResultados"> · {{ generadorStore.totalTextos }} textos</span>
+            </span>
           </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
@@ -26,6 +29,8 @@
         </div>
       </div>
 
+      <EstadoCarga v-if="isHydrating" />
+      <template v-else>
       <div v-if="pendientes.length" class="alert alert-warning no-print py-2" role="alert">
         Aún hay {{ pendientes.length }}
         {{ pendientes.length === 1 ? 'alumno pendiente' : 'alumnos pendientes' }}
@@ -41,6 +46,7 @@
       </div>
 
       <BoletasList v-else :boletas="generadorStore.boletas" />
+      </template>
     </div>
   </div>
 </template>
@@ -50,7 +56,8 @@ import { computed, onMounted } from 'vue';
 import Swal from 'sweetalert2';
 import Navbar from '@/components/Navbar.vue';
 import BoletasList from '@/components/generador/BoletasList.vue';
-import { hydrateStores } from '@/composables/useHydrateStores';
+import EstadoCarga from '@/components/EstadoCarga.vue';
+import { hydrateStores, isHydrating } from '@/composables/useHydrateStores';
 import { useAlumnosStore } from '@/stores/alumnosStore';
 import { useGeneradorStore } from '@/stores/generadorStore';
 import { useMateriasStore } from '@/stores/materiasStore';
@@ -66,7 +73,7 @@ const pendientes = computed(() =>
 );
 
 onMounted(() => {
-  hydrateStores();
+  void hydrateStores();
 });
 
 function onGenerar() {

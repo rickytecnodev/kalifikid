@@ -5,6 +5,11 @@ import { alumnosPendientesDeCalificar } from '@/utils/calificacionesPendientes';
 import { loadJson, saveJson } from '@/utils/storage';
 import { useAlumnosStore } from '@/stores/alumnosStore';
 import { useMateriasStore } from '@/stores/materiasStore';
+import { requireUsuarioId } from '@/stores/authStore';
+
+function storageKey(): string {
+  return `boletas-${requireUsuarioId()}`;
+}
 
 export const useGeneradorStore = defineStore('generador', {
   state: () => ({
@@ -15,12 +20,15 @@ export const useGeneradorStore = defineStore('generador', {
     totalTextos: (state) => state.boletas.reduce((acc, b) => acc + b.calificaciones.length, 0)
   },
   actions: {
+    vaciar() {
+      this.boletas = [];
+    },
     hydrate() {
-      const saved = loadJson<BoletaGenerada[]>('boletas');
+      const saved = loadJson<BoletaGenerada[]>(storageKey());
       this.boletas = saved !== null ? saved : [];
     },
     persist() {
-      saveJson('boletas', this.boletas);
+      saveJson(storageKey(), this.boletas);
     },
     generar() {
       const alumnosStore = useAlumnosStore();

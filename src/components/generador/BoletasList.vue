@@ -17,7 +17,7 @@
           Este alumno no tiene calificaciones asignadas.
         </p>
         <div v-else class="row g-2">
-          <div v-for="item in boleta.calificaciones" :key="item.materiaId" class="col-4">
+          <div v-for="item in boleta.calificaciones" :key="item.materiaId" class="col-12 col-md-4">
             <div class="desc-item h-100 d-flex flex-column">
               <div class="d-flex align-items-center gap-2 mb-2">
                 <NumeroCuadro :valor="item.nivel" />
