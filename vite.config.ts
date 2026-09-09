@@ -10,7 +10,7 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['img/logo.svg'],
+      includeAssets: ['img/logo.svg', 'img/pwa-192.png', 'img/pwa-512.png', 'img/apple-touch-icon.png'],
       manifest: {
         name: 'CalifiKid',
         short_name: 'CalifiKid',
@@ -22,8 +22,9 @@ export default defineConfig({
         start_url: './',
         scope: './',
         icons: [
-          { src: 'img/logo.svg', sizes: '192x192', type: 'image/svg+xml', purpose: 'any' },
-          { src: 'img/logo.svg', sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: 'img/pwa-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'img/pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'img/pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ],
       },
       workbox: {
