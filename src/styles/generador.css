@@ -1,0 +1,35 @@
+.boleta-card {
+  break-inside: avoid;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+  }
+
+  .navbar,
+  .mobile-bottom-nav,
+  .no-print {
+    display: none !important;
+  }
+
+  .page-with-navbar {
+    padding-top: 0 !important;
+  }
+
+  body.has-mobile-bottom-nav {
+    padding-bottom: 0 !important;
+  }
+
+  .boleta-card {
+    box-shadow: none !important;
+    border: 1px solid #dee2e6 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .card:hover {
+    transform: none !important;
+    box-shadow: none !important;
+  }
+}

@@ -1,0 +1,55 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Roboto", sans-serif;
+  margin: 0;
+  background-color: #f8faf9;
+}
+
+#califikidapp {
+  min-height: 100vh;
+}
+
+.card {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.15) !important;
+}
+
+.page-with-navbar {
+  padding-top: 76px;
+}
+
+.text-primary {
+  color: #0f766e !important;
+}
+
+.btn-primary {
+  background-color: #0f766e;
+  border-color: #0f766e;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background-color: #0d5f58;
+  border-color: #0d5f58;
+}
+
+.btn-outline-primary {
+  color: #0f766e;
+  border-color: #0f766e;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus {
+  background-color: #0f766e;
+  border-color: #0f766e;
+  color: #fff;
+}

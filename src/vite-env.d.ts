@@ -1,0 +1,17 @@
+/// <reference types="vite/client" />
+
+import type Swal from "sweetalert2";
+
+declare module "vue" {
+  interface ComponentCustomProperties {
+    $swal: typeof Swal;
+  }
+}
+
+interface ImportMetaEnv {
+  readonly BASE_URL: string
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv
+}
