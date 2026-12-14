@@ -32,15 +32,25 @@
       <EstadoCarga v-if="isHydrating" />
       <template v-else>
       <div v-if="pendientes.length" class="alert alert-warning no-print py-2" role="alert">
-        Aún hay {{ pendientes.length }}
-        {{ pendientes.length === 1 ? 'alumno pendiente' : 'alumnos pendientes' }}
-        por calificar. No puedes generar.
+        <i class="fa-solid fa-circle-info me-1"></i>
+        {{ pendientes.length }}
+        {{ pendientes.length === 1 ? 'alumno aún no tiene' : 'alumnos aún no tienen' }}
+        todas sus calificaciones. Solo se generarán las boletas de los
+        {{ alumnosEvaluados.length }} {{ alumnosEvaluados.length === 1 ? 'alumno evaluado' : 'alumnos evaluados' }}.
       </div>
 
       <div v-if="!generadorStore.tieneResultados" class="text-center py-5 no-print">
         <i class="fa-solid fa-wand-magic-sparkles fa-3x text-muted mb-3"></i>
-        <p class="text-muted mb-3">Aún no hay boletas. Genera una lista descriptiva por cada niño y materia.</p>
-        <button type="button" class="btn btn-primary" @click="onGenerar">
+        <p class="text-muted mb-3">
+          <template v-if="alumnosEvaluados.length">
+            Genera las calificaciones descriptivas de los
+            {{ alumnosEvaluados.length }} {{ alumnosEvaluados.length === 1 ? 'alumno evaluado' : 'alumnos evaluados' }}.
+          </template>
+          <template v-else>
+            Aún no hay alumnos con calificaciones. Captura al menos una para poder generar.
+          </template>
+        </p>
+        <button type="button" class="btn btn-primary" :disabled="!alumnosEvaluados.length" @click="onGenerar">
           Generar calificaciones
         </button>
       </div>
@@ -61,7 +71,7 @@ import { hydrateStores, isHydrating } from '@/composables/useHydrateStores';
 import { useAlumnosStore } from '@/stores/alumnosStore';
 import { useGeneradorStore } from '@/stores/generadorStore';
 import { useMateriasStore } from '@/stores/materiasStore';
-import { alumnosPendientesDeCalificar } from '@/utils/calificacionesPendientes';
+import { alumnosConCalificaciones, alumnosPendientesDeCalificar } from '@/utils/calificacionesPendientes';
 import { descargarBoletasCsv } from '@/utils/csvBoletas';
 
 const materiasStore = useMateriasStore();
@@ -70,6 +80,10 @@ const generadorStore = useGeneradorStore();
 
 const pendientes = computed(() =>
   alumnosPendientesDeCalificar(alumnosStore.ordenados, materiasStore.materias)
+);
+
+const alumnosEvaluados = computed(() =>
+  alumnosConCalificaciones(alumnosStore.ordenados, materiasStore.materias)
 );
 
 onMounted(() => {
@@ -85,11 +99,11 @@ function onGenerar() {
     });
     return;
   }
-  if (pendientes.value.length) {
+  if (!alumnosEvaluados.value.length) {
     Swal.fire({
-      icon: 'warning',
-      title: 'Hay alumnos pendientes',
-      text: 'Aún hay alumnos pendientes por calificar. No puedes generar.'
+      icon: 'info',
+      title: 'Sin alumnos evaluados',
+      text: 'Captura al menos una calificación en Alumnos para poder generar.'
     });
     return;
   }

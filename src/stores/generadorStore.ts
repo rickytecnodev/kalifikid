@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import type { BoletaGenerada } from '@/types/boleta';
 import { generarBoletas } from '@/utils/generarBoletas';
-import { alumnosPendientesDeCalificar } from '@/utils/calificacionesPendientes';
+import { alumnosConCalificaciones } from '@/utils/calificacionesPendientes';
 import { loadJson, saveJson } from '@/utils/storage';
 import { useAlumnosStore } from '@/stores/alumnosStore';
 import { useMateriasStore } from '@/stores/materiasStore';
@@ -33,13 +33,13 @@ export const useGeneradorStore = defineStore('generador', {
     generar() {
       const alumnosStore = useAlumnosStore();
       const materiasStore = useMateriasStore();
-      const pendientes = alumnosPendientesDeCalificar(
+      // Solo se generan los alumnos que ya tienen al menos una calificación.
+      const evaluados = alumnosConCalificaciones(
         alumnosStore.ordenados,
         materiasStore.materias
       );
-      if (pendientes.length) return;
       this.boletas = generarBoletas(
-        alumnosStore.ordenados,
+        evaluados,
         materiasStore.materias,
         materiasStore.descripciones
       );
